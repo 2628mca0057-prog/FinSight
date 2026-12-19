@@ -1,0 +1,16 @@
+{
+  "name": "finsight",
+  "version": "1.0.0",
+  "description": "FinSight — The Smart Wealth Manager",
+  "main": "dev-server.js",
+  "scripts": {
+    "start": "node dev-server.js",
+    "dev": "node dev-server.js",
+    "backend": "python3 -m uvicorn backend.main:app --host 127.0.0.1 --port 8000 --reload",
+    "backend:init": "python3 backend/db.py",
+    "fullstack": "node dev-server.js & python3 -m uvicorn backend.main:app --host 127.0.0.1 --port 8000 --reload"
+  },
+  "author": "Nikhil Tyagi",
+  "license": "ISC"
+}
+

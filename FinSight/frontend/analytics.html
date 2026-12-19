@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Analytics & Financial Intelligence - FinSight</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
+    rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+
+  <div class="container">
+
+    <!-- Sidebar Navigation -->
+    <aside class="sidebar">
+      <div class="logo">
+        <a href="index.html"><img src="logo.svg" alt="FinSight logo" class="logo-img"></a>
+      </div>
+
+      <nav class="nav-menu">
+        <a href="index.html" class="nav-item">
+          <span class="nav-icon">📊</span>
+          <span class="nav-label">Dashboard</span>
+          <span class="nav-badge active-badge">Live</span>
+        </a>
+        <a href="transactions.html" class="nav-item">
+          <span class="nav-icon">💸</span>
+          <span class="nav-label">Transactions</span>
+          <span class="nav-badge">14</span>
+        </a>
+        <a href="accounts.html" class="nav-item">
+          <span class="nav-icon">🏦</span>
+          <span class="nav-label">Accounts</span>
+          <span class="nav-badge">3</span>
+        </a>
+        <a href="goals.html" class="nav-item">
+          <span class="nav-icon">🎯</span>
+          <span class="nav-label">Goals</span>
+          <span class="nav-badge" id="goalsNavBadge">4</span>
+        </a>
+        <a href="analytics.html" class="nav-item active">
+          <span class="nav-icon">📈</span>
+          <span class="nav-label">Analytics</span>
+          <span class="nav-badge pro-badge">Pro</span>
+        </a>
+        <a href="insights.html" class="nav-item">
+          <span class="nav-icon">💡</span>
+          <span class="nav-label">Smart Insights</span>
+          <span class="nav-badge-alert">3 New</span>
+        </a>
+      </nav>
+
+      <!-- Upcoming Features Section -->
+      <div class="sidebar-section">
+        <div class="sidebar-section-header">
+          <span class="section-title">Upcoming Features</span>
+          <span class="section-badge">Labs</span>
+        </div>
+        <div class="upcoming-menu">
+          <a href="bill-scanner.html" class="upcoming-item" title="Smart OCR receipt and invoice scanner">
+            <div class="upcoming-main">
+              <span class="upcoming-icon">🧾</span>
+              <div>
+                <span class="upcoming-label">Bill Scanner</span>
+                <span class="upcoming-sub">OCR Auto-Import</span>
+              </div>
+            </div>
+            <span class="upcoming-status-tag">Q4 Beta</span>
+          </a>
+
+          <a href="auto-categorisation.html" class="upcoming-item"
+            title="AI automated merchant and expense categorisation">
+            <div class="upcoming-main">
+              <span class="upcoming-icon">🪄</span>
+              <div>
+                <span class="upcoming-label">Auto Categorisation</span>
+                <span class="upcoming-sub">ML Tag Engine</span>
+              </div>
+            </div>
+            <span class="upcoming-status-tag">In Dev</span>
+          </a>
+
+          <a href="payments-integration.html" class="upcoming-item" title="Instant sync with UPI, Google Pay & PhonePe">
+            <div class="upcoming-main">
+              <span class="upcoming-icon">⚡</span>
+              <div>
+                <span class="upcoming-label">Integration with Payments App</span>
+                <span class="upcoming-sub">UPI & GPay Sync</span>
+              </div>
+            </div>
+            <span class="upcoming-status-tag">Soon</span>
+          </a>
+        </div>
+      </div>
+
+      <!-- User Profile Box -->
+      <div class="user-box">
+        <div class="avatar">NT</div>
+        <div class="user-info">
+          <span class="user-name">Nikhil Tyagi</span>
+          <span class="user-status">Pro Member • HDFC & ICICI</span>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Content Area -->
+    <main class="main-content">
+
+      <!-- Header -->
+      <header class="top-bar">
+        <div>
+          <h1>Analytics & Intelligence</h1>
+          <p class="subtitle">Deep-dive visual diagnostics on spending velocity, category shares, and savings efficiency
+          </p>
+        </div>
+        <div class="top-actions">
+          <button class="btn btn-secondary" id="downloadReportBtn">
+            <span class="btn-icon">📄</span>
+            <span>Download Annual Report</span>
+          </button>
+          <button class="btn btn-secondary" id="setGoalBtn">
+            <span class="btn-icon">🎯</span>
+            <span>Adjust Targets</span>
+          </button>
+          <button class="btn btn-primary" id="openTxModalBtn">
+            <span class="btn-icon">＋</span>
+            <span>Log Transaction</span>
+          </button>
+        </div>
+      </header>
+
+      <!-- Analytics Metric Cards -->
+      <section class="cards-grid" aria-label="Key Performance Indicators">
+        <div class="card card-purple">
+          <div class="card-header-row">
+            <span class="card-label">Financial Health Score</span>
+            <span class="card-icon-pill">🏆</span>
+          </div>
+          <p class="card-value" id="healthScoreVal">88 / 100</p>
+          <div class="card-footer-row">
+            <span class="card-change positive" id="healthScoreChange">Top 5% of savers</span>
+          </div>
+          <span class="card-subtext" id="healthScoreSubtext">Low debt • High liquidity ratio</span>
+        </div>
+
+        <div class="card card-teal">
+          <div class="card-header-row">
+            <span class="card-label">Avg Monthly Savings</span>
+            <span class="card-icon-pill">💰</span>
+          </div>
+          <p class="card-value" id="avgSavingsVal">₹35,070</p>
+          <div class="card-footer-row">
+            <span class="card-change positive" id="avgSavingsEfficiency">54.4% savings efficiency</span>
+          </div>
+          <span class="card-subtext" id="avgIncomeSubtext">Avg monthly income: ₹64,440</span>
+        </div>
+
+        <div class="card card-pink">
+          <div class="card-header-row">
+            <span class="card-label">Annual Wealth Delta</span>
+            <span class="card-icon-pill">🚀</span>
+          </div>
+          <p class="card-value" id="wealthDeltaVal">+₹1,24,000</p>
+          <div class="card-footer-row">
+            <span class="card-change positive" id="wealthDeltaChange">▲ +17.2% year-over-year</span>
+          </div>
+          <span class="card-subtext" id="wealthDeltaSubtext">Compounding across SIPs & cash</span>
+        </div>
+
+        <div class="card card-orange">
+          <div class="card-header-row">
+            <span class="card-label">Projected Corpus (Dec 26)</span>
+            <span class="card-icon-pill">🎯</span>
+          </div>
+          <p class="card-value" id="projectedCorpusVal">₹9,85,000</p>
+          <div class="card-footer-row">
+            <span class="card-change positive" id="projectedCorpusStatus">On track for ₹10L milestone</span>
+          </div>
+          <span class="card-subtext" id="projectedCorpusSubtext">Assuming current monthly run rate</span>
+        </div>
+      </section>
+
+      <!-- 12-Month Trajectory Chart -->
+      <section class="chart-card" aria-label="Annual Analytics Trajectory">
+        <div class="chart-header">
+          <div class="chart-title-block">
+            <div class="chart-title-inline">
+              <h2>12-Month Net Worth & Cashflow Trajectory</h2>
+              <span class="chart-tag">Comprehensive Trend</span>
+            </div>
+            <p class="chart-subtitle">Historical comparison of total inflow, expenditures, and capital accumulated</p>
+          </div>
+
+          <div class="chart-controls">
+            <div class="chart-legend">
+              <span class="legend-item"><span class="legend-dot income-dot"></span> Inflow</span>
+              <span class="legend-item"><span class="legend-dot spend-dot"></span> Outflow</span>
+            </div>
+            <div class="timeframe-selector">
+              <button class="tf-btn" data-timeframe="6M">6M</button>
+              <button class="tf-btn" data-timeframe="YTD">YTD</button>
+              <button class="tf-btn active" data-timeframe="1Y">1Y</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="chart-summary-bar">
+          <div class="summary-pill">
+            <span class="summary-label" id="summaryInflowLabel">Annual Gross Inflow:</span>
+            <span class="summary-value positive-text" id="summaryInflowVal">₹7,73,000</span>
+          </div>
+          <div class="summary-pill">
+            <span class="summary-label" id="summaryOutflowLabel">Annual Total Outflow:</span>
+            <span class="summary-value negative-text" id="summaryOutflowVal">₹3,78,610</span>
+          </div>
+          <div class="summary-pill">
+            <span class="summary-label" id="summaryNetLabel">Net Accumulated:</span>
+            <span class="summary-value highlight-text" id="summaryNetVal">+₹3,94,390 (51.0%)</span>
+          </div>
+        </div>
+
+        <div class="chart-canvas-wrapper" id="chartContainer">
+          <svg viewBox="0 0 760 220" class="chart-svg" id="trajectorySvg" preserveAspectRatio="none"
+            aria-label="Annual inflow and outflow chart" role="img">
+          </svg>
+        </div>
+      </section>
+
+      <!-- Analytics Breakdown Columns -->
+      <section class="bottom-grid bottom-grid-single">
+
+        <!-- Category Spending Distribution -->
+        <div class="transactions-box">
+          <div class="box-header">
+            <div>
+              <h2>Category Spending Distribution</h2>
+              <p class="box-subtitle" id="categorySpendSubtitle">Proportional breakdown of ₹28,410 monthly spend</p>
+            </div>
+          </div>
+
+          <div class="category-analytics-list" id="categoryAnalyticsList">
+          </div>
+        </div>
+
+      </section>
+
+    </main>
+
+  </div>
+
+  <!-- Modal: Add Transaction -->
+  <div class="modal-overlay" id="txModal" role="dialog" aria-modal="true" aria-labelledby="txModalTitle">
+    <a class="modal-backdrop" href="#" aria-label="Close dialog"></a>
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 id="txModalTitle">+ Log New Transaction</h3>
+        <a class="modal-close" href="#" aria-label="Close dialog">&times;</a>
+      </div>
+      <form id="txForm">
+        <div class="form-group">
+          <label for="txTitle">Item / Merchant Name</label>
+          <input type="text" id="txTitle" placeholder="e.g. Starbucks, Flipkart, Freelance, Groceries" required>
+        </div>
+        <div class="form-row">
+          <div class="form-group half">
+            <label for="txType">Transaction Type</label>
+            <select id="txType">
+              <option value="expense">Expense (-)</option>
+              <option value="income">Income (+)</option>
+            </select>
+          </div>
+          <div class="form-group half">
+            <label for="txCategory">Category</label>
+            <select id="txCategory">
+              <option value="Shopping">Shopping & Retail</option>
+              <option value="Food" selected>Food & Dining</option>
+              <option value="Utilities">Utilities & Bills</option>
+              <option value="Commute">Commute & Travel</option>
+              <option value="Entertainment">Entertainment / Streaming</option>
+              <option value="Investments">Investments & SIP</option>
+              <option value="Health">Health & Fitness</option>
+              <option value="Income">Salary / Income</option>
+              <option value="General">General / Other</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-row">
+          <div class="form-group half">
+            <label for="txMonth">Period / Month</label>
+            <select id="txMonth">
+              <option value="Sep" selected>September 2026</option>
+              <option value="Aug">August 2026</option>
+              <option value="Jul">July 2026</option>
+              <option value="Jun">June 2026</option>
+              <option value="May">May 2026</option>
+              <option value="Apr">April 2026</option>
+            </select>
+          </div>
+          <div class="form-group half">
+            <label for="txAccount">Account / Method</label>
+            <select id="txAccount">
+              <option value="hdfc-salary">HDFC Bank Salary A/c</option>
+              <option value="icici-privilege">ICICI Privilege Savings</option>
+              <option value="hdfc-regalia">HDFC Regalia Credit Card</option>
+              <option value="zerodha-demat">Zerodha Demat Account</option>
+              <option value="cash">Cash / Physical Wallet</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-group">
+          <label for="txAmount">Amount (₹)</label>
+          <input type="number" id="txAmount" placeholder="e.g. 1500" min="1" step="any" required>
+        </div>
+        <div class="modal-actions">
+          <button type="button" class="btn btn-secondary modal-cancel-btn">Cancel</button>
+          <button type="submit" class="btn btn-primary">Save Transaction</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Toast Notification Container -->
+  <div class="dashboard-toast" role="status" aria-live="polite"></div>
+
+  <!-- FinSight Scripts -->
+  <script src="js/core.js" defer></script>
+  <script src="js/api.js" defer></script>
+  <script src="js/analytics.js" defer></script>
+
+</body>
+
+</html>
