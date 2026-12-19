@@ -318,11 +318,11 @@
       <form class="auth-form" id="loginForm">
         <div class="form-field">
           <label for="loginEmail">Email Address</label>
-          <input type="email" id="loginEmail" placeholder="nikhil@finsight.com" required value="nikhil@finsight.com" />
+          <input type="email" id="loginEmail" placeholder="you@example.com" required autocomplete="email" />
         </div>
         <div class="form-field">
           <label for="loginPassword">Password</label>
-          <input type="password" id="loginPassword" placeholder="Enter password" required value="password123" />
+          <input type="password" id="loginPassword" placeholder="Enter your password" required autocomplete="current-password" />
         </div>
         <button type="submit" class="auth-submit-btn" id="loginSubmitBtn">Sign In to FinSight</button>
       </form>
@@ -343,14 +343,6 @@
         </div>
         <button type="submit" class="auth-submit-btn" id="registerSubmitBtn">Create New Account</button>
       </form>
-
-      <!-- Quick Account Switcher -->
-      <div class="quick-accounts-section">
-        <div class="quick-accounts-title">Existing Accounts (Instant Sign-In)</div>
-        <div class="quick-accounts-list" id="quickAccountsList">
-          <span style="font-size: 13px; color: #94a3b8;">Loading accounts...</span>
-        </div>
-      </div>
     </div>
   </div>
 

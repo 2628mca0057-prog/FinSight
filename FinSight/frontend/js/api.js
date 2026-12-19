@@ -56,8 +56,19 @@
         } catch (e) {
           errorMsg = await response.text() || errorMsg;
         }
+        if (response.status === 401 && endpoint !== '/auth/login' && endpoint !== '/auth/register') {
+          try {
+            localStorage.removeItem(AUTH_TOKEN_KEY);
+            localStorage.removeItem(AUTH_USER_KEY);
+          } catch (e) {}
+          const err = new Error(errorMsg);
+          err.status = 401;
+          throw err;
+        }
         console.warn(`[FinSight API] Request to ${endpoint} failed (${response.status}):`, errorMsg);
-        throw new Error(errorMsg);
+        const err = new Error(errorMsg);
+        err.status = response.status;
+        throw err;
       }
       return await response.json();
     } catch (err) {
@@ -129,18 +140,6 @@
 
     async getMe() {
       return await request('/auth/me');
-    },
-
-    async getUsers() {
-      return await request('/auth/users');
-    },
-
-    async switchUser(userId) {
-      const data = await request(`/auth/switch/${encodeURIComponent(userId)}`, { method: 'POST' });
-      if (data && data.token && data.user) {
-        this.setSession(data.token, data.user);
-      }
-      return data;
     },
 
     async checkHealth() {

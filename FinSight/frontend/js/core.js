@@ -619,8 +619,48 @@
       addTransaction(newTx) {
         const list = this.getTransactions();
         if (!newTx.id) newTx.id = 'TX-' + Date.now();
-        newTx.type = (newTx.type || 'expense').toLowerCase();
-        newTx.amount = Number(newTx.amount) || 0;
+        newTx.type = (newTx.type || '').toString().trim().toLowerCase();
+        newTx.amount = Number(newTx.amount);
+
+        if (newTx.type !== 'expense' && newTx.type !== 'income') {
+          FinSight.showToast('⚠️ Transaction type must be "expense" or "income".', 4000, 'danger');
+          return null;
+        }
+        if (!Number.isFinite(newTx.amount) || newTx.amount <= 0) {
+          FinSight.showToast('⚠️ Transaction amount must be greater than ₹0.', 4000, 'danger');
+          return null;
+        }
+
+        // Resolve target account BEFORE committing to enforce balance rules
+        const amt = newTx.amount;
+        const accs = this.getAccounts();
+        let target = null;
+        if (newTx.accountId === 'cash' || newTx.accountId === 'cash-wallet' || (newTx.account && newTx.account.toLowerCase().includes('cash'))) {
+          target = accs.find(a => a.id === 'cash-wallet' || a.id === 'cash' || a.institution.toLowerCase().includes('cash'));
+        } else if (newTx.accountId) {
+          target = accs.find(a => a.id === newTx.accountId);
+        }
+        if (!target && newTx.account) {
+          target = accs.find(a => a.institution && (a.institution.toLowerCase().includes(newTx.account.toLowerCase().split(' ')[0]) || (newTx.account.toLowerCase().includes(a.institution.toLowerCase().split(' ')[0]))));
+        }
+        if (!target) {
+          target = accs.find(a => (a.type || '').toLowerCase() === 'bank') || accs[0];
+        }
+
+        if (target && newTx.type === 'expense') {
+          const curBal = Number(target.balance) || 0;
+          if (target.type === 'credit') {
+            const limit = Number(target.creditLimit) || 0;
+            if (limit > 0 && curBal + amt > limit) {
+              FinSight.showToast(`⚠️ Expense exceeds credit limit on ${target.institution}.`, 4500, 'danger');
+              return null;
+            }
+          } else if (curBal < amt) {
+            FinSight.showToast(`⚠️ Insufficient balance in ${target.institution} (${FinSight.formatINR(curBal)} available).`, 4500, 'danger');
+            return null;
+          }
+        }
+
         if (!newTx.month && FinSight.calendar) {
           newTx.month = FinSight.calendar.getCurrentMonthInfo().key;
         }
@@ -641,44 +681,26 @@
             date: newTx.date,
             category: newTx.category
           }));
-        } catch (e) {}
+        } catch (e) { }
 
         list.unshift(newTx);
         this.saveTransactions(list);
 
-        // Update corresponding account balance so Net Worth & parameters dynamically change
-        const amt = Number(newTx.amount);
-        if (!isNaN(amt) && amt > 0) {
-          const accs = this.getAccounts();
-          let target = null;
-          if (newTx.accountId === 'cash' || newTx.accountId === 'cash-wallet' || (newTx.account && newTx.account.toLowerCase().includes('cash'))) {
-            target = accs.find(a => a.id === 'cash-wallet' || a.id === 'cash' || a.institution.toLowerCase().includes('cash'));
-          } else if (newTx.accountId) {
-            target = accs.find(a => a.id === newTx.accountId);
-          }
-          if (!target && newTx.account) {
-            target = accs.find(a => a.institution && (a.institution.toLowerCase().includes(newTx.account.toLowerCase().split(' ')[0]) || (newTx.account.toLowerCase().includes(a.institution.toLowerCase().split(' ')[0]))));
-          }
-          if (!target) {
-            target = accs[0]; // Primary operating account (HDFC)
-          }
-
-          if (target) {
-            if (newTx.type === 'expense') {
-              if (target.type === 'credit') {
-                target.balance = (target.balance || 0) + amt; // Credit dues increase
-              } else {
-                target.balance = (target.balance || 0) - amt; // Cash decreases
-              }
-            } else if (newTx.type === 'income') {
-              if (target.type === 'credit') {
-                target.balance = Math.max(0, (target.balance || 0) - amt);
-              } else {
-                target.balance = (target.balance || 0) + amt; // Cash increases
-              }
+        if (target) {
+          if (newTx.type === 'expense') {
+            if (target.type === 'credit') {
+              target.balance = (target.balance || 0) + amt; // Credit dues increase
+            } else {
+              target.balance = (target.balance || 0) - amt; // Bank/Cash decreases
             }
-            this.saveAccounts(accs);
+          } else if (newTx.type === 'income') {
+            if (target.type === 'credit') {
+              target.balance = Math.max(0, (target.balance || 0) - amt);
+            } else {
+              target.balance = (target.balance || 0) + amt; // Bank/Cash increases
+            }
           }
+          this.saveAccounts(accs);
         }
 
         if (window.FinSight && window.FinSight.api) {
@@ -791,11 +813,45 @@
         return goals;
       },
       addFundsToGoal(goalId, amount, accountName = 'Liquid Funds') {
+        const amt = Number(amount);
+        if (!Number.isFinite(amt) || amt <= 0) {
+          FinSight.showToast('⚠️ Goal contribution amount must be greater than ₹0.', 4000, 'danger');
+          return null;
+        }
+
         const goals = this.getGoals();
         const goal = goals.find(g => g.id === goalId);
         if (!goal) return null;
 
-        goal.currentAmount = (goal.currentAmount || 0) + Number(amount);
+        // Require a real non-credit source account with sufficient balance BEFORE crediting the goal
+        const accs = this.getAccounts();
+        const accLower = (accountName || 'Liquid Funds').trim().toLowerCase();
+        const isGeneric = ['liquid funds', 'other', 'default', 'bank'].includes(accLower);
+        let matchingAcc = null;
+
+        if (!isGeneric) {
+          if (accLower.includes('cash')) {
+            matchingAcc = accs.find(a => a.type !== 'credit' && (a.id === 'cash-wallet' || a.id === 'cash' || (a.institution && a.institution.toLowerCase().includes('cash'))));
+          }
+          if (!matchingAcc) {
+            matchingAcc = accs.find(a => a.type !== 'credit' && ((a.id && a.id.toLowerCase() === accLower) || (a.institution && (a.institution.toLowerCase() === accLower || accountName.toLowerCase().includes(a.institution.toLowerCase().split(' ')[0])))));
+          }
+        } else {
+          matchingAcc = accs
+            .filter(a => a.type !== 'credit' && (Number(a.balance) || 0) >= amt)
+            .sort((a, b) => (Number(b.balance) || 0) - (Number(a.balance) || 0))[0] || null;
+        }
+
+        if (!matchingAcc || (Number(matchingAcc.balance) || 0) < amt) {
+          const avail = matchingAcc ? FinSight.formatINR(matchingAcc.balance || 0) : '₹0';
+          FinSight.showToast(`⚠️ Insufficient funds for goal contribution (${avail} available).`, 4500, 'danger');
+          return null;
+        }
+
+        matchingAcc.balance = (Number(matchingAcc.balance) || 0) - amt;
+        this.saveAccounts(accs);
+
+        goal.currentAmount = (goal.currentAmount || 0) + amt;
         this.saveGoals(goals);
 
         // Record contribution
@@ -804,22 +860,14 @@
           id: 'gc-' + Date.now(),
           goalId: goal.id,
           goalName: goal.name,
-          amount: Number(amount),
+          amount: amt,
           date: 'Just now',
-          account: accountName
+          account: matchingAcc.institution || accountName
         });
         this.saveGoalContributions(contribs);
 
-        // Deduct from bank account balance if recognized
-        const accs = this.getAccounts();
-        const matchingAcc = accs.find(a => a.institution && accountName.includes(a.institution.split(' ')[0]));
-        if (matchingAcc && matchingAcc.balance >= amount) {
-          matchingAcc.balance -= Number(amount);
-          this.saveAccounts(accs);
-        }
-
         if (window.FinSight && window.FinSight.api) {
-          window.FinSight.api.contributeGoal(goalId, amount, accountName).catch(err => console.warn('[FinSight Backend] Sync error:', err));
+          window.FinSight.api.contributeGoal(goalId, amt, matchingAcc.institution || accountName).catch(err => console.warn('[FinSight Backend] Sync error:', err));
         }
 
         return goal;
@@ -841,11 +889,22 @@
         this._set(STORAGE_KEYS.TRANSFERS, list);
       },
       addTransfer(t) {
+        const amt = Number(t && t.amount);
+        if (!Number.isFinite(amt) || amt <= 0) {
+          FinSight.showToast('⚠️ Transfer amount must be greater than ₹0.', 4000, 'danger');
+          return null;
+        }
+        const fromName = (t.fromName || '').trim();
+        const toName = (t.toName || '').trim();
+        if (!fromName || !toName || fromName.toLowerCase() === toName.toLowerCase()) {
+          FinSight.showToast('⚠️ Source and destination accounts must be valid and different.', 4000, 'danger');
+          return null;
+        }
         const list = this.getTransfers();
-        list.unshift(t);
+        list.unshift({ ...t, amount: amt });
         this.saveTransfers(list);
         if (window.FinSight && window.FinSight.api) {
-          window.FinSight.api.createTransfer(t).catch(err => console.warn('[FinSight Backend] Sync error:', err));
+          window.FinSight.api.createTransfer({ ...t, amount: amt }).catch(err => console.warn('[FinSight Backend] Sync error:', err));
         }
         return list;
       },
@@ -1005,11 +1064,11 @@
         Object.values(STORAGE_KEYS).forEach(key => {
           try {
             localStorage.removeItem(key);
-          } catch (e) {}
+          } catch (e) { }
         });
         try {
           sessionStorage.clear();
-        } catch (e) {}
+        } catch (e) { }
 
         FinSight.showToast('🔄 Browser storage reset to initial demo state!');
         setTimeout(() => window.location.reload(), 450);
@@ -1023,6 +1082,7 @@
         try {
           const isHealthy = await window.FinSight.api.checkHealth();
           if (!isHealthy) return;
+          if (!window.FinSight.api.getToken()) return;
 
           // Update storage status pill to indicate persistent SQLite backend connected
           const pillLabel = document.querySelector('.storage-label');
@@ -1120,7 +1180,7 @@
               }
             });
           }
-        } catch (e) {}
+        } catch (e) { }
 
         // Listen for user typing
         form.addEventListener('input', () => {
@@ -1133,14 +1193,14 @@
           });
           try {
             sessionStorage.setItem(draftKey, JSON.stringify(formData));
-          } catch (e) {}
+          } catch (e) { }
         });
 
         // Clear draft on submit
         form.addEventListener('submit', () => {
           try {
             sessionStorage.removeItem(draftKey);
-          } catch (e) {}
+          } catch (e) { }
         });
       });
     },
@@ -1275,19 +1335,19 @@
           }
         } catch (err) {
           // Invalid or expired session token -> redirect to login
-          if (err.message && (err.message.includes('401') || err.message.includes('sign in'))) {
+          if (err.status === 401 || (err.message && (err.message.includes('401') || err.message.toLowerCase().includes('sign in') || err.message.toLowerCase().includes('authentication')))) {
             this.api.clearSession();
+            Object.values(STORAGE_KEYS).forEach(k => localStorage.removeItem(k));
             window.location.href = 'login.html';
           }
         }
       } else {
-        // Check if backend is alive and requires login if user has explicitly logged out
+        // Backend enforces strict Bearer authentication -> redirect unauthenticated users to login
         const isHealthOk = await this.api.checkHealth();
-        if (isHealthOk && !currentUser) {
-          // Allow guest/demo view or redirect cleanly if desired; let's check if user logged out explicitly
-          if (localStorage.getItem('finsight_logged_out') === '1') {
-            window.location.href = 'login.html';
-          }
+        if (isHealthOk) {
+          this.api.clearSession();
+          Object.values(STORAGE_KEYS).forEach(k => localStorage.removeItem(k));
+          window.location.href = 'login.html';
         }
       }
     },

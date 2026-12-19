@@ -304,6 +304,21 @@
         elements.simGoalSelect.value = currentSelected;
       }
     }
+
+    if (elements.allocateSourceAccount && window.FinSight && FinSight.store) {
+      const currentSrc = elements.allocateSourceAccount.value;
+      const accounts = (FinSight.store.getAccounts() || []).filter(a => (a.type || '').toLowerCase() !== 'credit');
+      elements.allocateSourceAccount.innerHTML = '';
+      accounts.forEach(acc => {
+        const opt = document.createElement('option');
+        opt.value = acc.institution;
+        opt.textContent = `${acc.institution} (${FinSight.formatINR(acc.balance || 0)})`;
+        elements.allocateSourceAccount.appendChild(opt);
+      });
+      if (accounts.some(a => a.institution === currentSrc)) {
+        elements.allocateSourceAccount.value = currentSrc;
+      }
+    }
   }
 
   /**

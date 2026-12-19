@@ -1,18 +1,16 @@
 """
 FinSight Authentication Router
-Handles user registration, login, profile inspection, session invalidation,
-and quick multi-account switching.
+Handles user registration, login, profile inspection, and session invalidation.
 """
 
-from fastapi import APIRouter, HTTPException, Depends, Header, status
-from typing import List, Dict, Any, Optional
+from fastapi import APIRouter, HTTPException, Depends, Header
+from typing import Dict, Any, Optional
 import time
 from backend.db import get_db, row_to_user, seed_new_user_data
 from backend.auth import (
     hash_password,
     verify_password,
     generate_token,
-    get_current_user,
     require_current_user
 )
 from backend.models import UserRegister, UserLogin, UserResponse, AuthResponse
@@ -118,44 +116,10 @@ def get_me(user: Dict[str, Any] = Depends(require_current_user)):
 @router.post("/logout")
 def logout(authorization: Optional[str] = Header(None)):
     if authorization and authorization.startswith("Bearer "):
-        token = authorization.split("Bearer ")[1].strip()
+        token = authorization.split("Bearer ", 1)[1].strip()
         conn = get_db()
         cursor = conn.cursor()
         cursor.execute("DELETE FROM sessions WHERE token = ?;", (token,))
         conn.commit()
         conn.close()
     return {"success": True, "message": "Logged out successfully"}
-
-@router.get("/users", response_model=List[UserResponse])
-def list_available_accounts():
-    """List system accounts for instant account switching in demo / dev mode."""
-    conn = get_db()
-    cursor = conn.cursor()
-    cursor.execute("SELECT id, name, email, avatar_initials FROM users ORDER BY created_at ASC;")
-    rows = cursor.fetchall()
-    conn.close()
-    return [row_to_user(r) for r in rows]
-
-@router.post("/switch/{user_id}", response_model=AuthResponse)
-def switch_account(user_id: str):
-    """Directly switch to another account and obtain a session token."""
-    conn = get_db()
-    cursor = conn.cursor()
-    cursor.execute("SELECT * FROM users WHERE id = ?;", (user_id,))
-    user_row = cursor.fetchone()
-    if not user_row:
-        conn.close()
-        raise HTTPException(status_code=404, detail="Account not found")
-
-    token = generate_token()
-    cursor.execute("INSERT INTO sessions (token, user_id) VALUES (?, ?);", (token, user_id))
-    conn.commit()
-
-    user_dict = row_to_user(user_row)
-    conn.close()
-
-    return AuthResponse(
-        token=token,
-        user=user_dict,
-        message=f"Switched to {user_dict['name']}'s account."
-    )

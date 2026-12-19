@@ -56,47 +56,33 @@ def list_transactions(
 
 @router.post("", response_model=Dict[str, Any])
 def create_transaction(tx: TransactionCreate, user: Dict[str, Any] = Depends(get_current_user)):
+    import math
+    amount = float(tx.amount)
+    tx_type = (tx.type or "").strip().lower()
+
+    if not math.isfinite(amount) or amount <= 0:
+        raise HTTPException(status_code=400, detail="Transaction amount must be greater than zero.")
+    if tx_type not in ("expense", "income"):
+        raise HTTPException(status_code=400, detail="Transaction type must be 'expense' or 'income'.")
+
     conn = get_db()
     cursor = conn.cursor()
 
     tx_id = tx.id or f"TX-{int(time.time() * 1000)}"
-    amount = float(tx.amount)
-    tx_type = tx.type.lower()
     tx_month = tx.month or datetime.now().strftime("%b")
     tx_date = tx.date or datetime.now().strftime("Today, %d %b %Y")
 
-    # Insert Transaction
-    cursor.execute("""
-    INSERT INTO transactions (
-        id, merchant, desc, category, method, account, account_id,
-        amount, type, date, month, status, icon, icon_class, user_id
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-    """, (
-        tx_id,
-        tx.merchant,
-        tx.desc or f"{tx.category} Expense",
-        tx.category,
-        tx.method or "Direct Payment",
-        tx.account or "HDFC",
-        tx.accountId,
-        amount,
-        tx_type,
-        tx_date,
-        tx_month,
-        tx.status or "Completed",
-        tx.icon or "💳",
-        tx.iconClass or "other-icon",
-        user["id"]
-    ))
-
-    # Double-entry ledger adjustment: Find target account
+    # Resolve target account BEFORE inserting transaction so we can enforce balance limits
     target_account = None
     if tx.accountId:
-        cursor.execute("SELECT * FROM accounts WHERE id = ? AND user_id = ?", (tx.accountId, user["id"]))
-        target_account = cursor.fetchone()
+        if tx.accountId in ("cash", "cash-wallet"):
+            cursor.execute("SELECT * FROM accounts WHERE (id = 'cash-wallet' OR id = 'cash' OR LOWER(institution) LIKE '%cash%') AND user_id = ? LIMIT 1", (user["id"],))
+            target_account = cursor.fetchone()
+        else:
+            cursor.execute("SELECT * FROM accounts WHERE id = ? AND user_id = ?", (tx.accountId, user["id"]))
+            target_account = cursor.fetchone()
 
     if not target_account and tx.account:
-        # Search by institution or id match
         acc_kw = tx.account.strip().lower()
         if "cash" in acc_kw:
             cursor.execute("SELECT * FROM accounts WHERE (id = 'cash-wallet' OR id = 'cash' OR LOWER(institution) LIKE '%cash%') AND user_id = ? LIMIT 1", (user["id"],))
@@ -111,23 +97,64 @@ def create_transaction(tx: TransactionCreate, user: Dict[str, Any] = Depends(get
         cursor.execute("SELECT * FROM accounts WHERE type = 'bank' AND user_id = ? ORDER BY balance DESC LIMIT 1", (user["id"],))
         target_account = cursor.fetchone()
 
+    new_bal = None
+    acc_id_to_update = None
     if target_account:
         acc_dict = dict(target_account)
-        current_bal = float(acc_dict.get("balance", 0.0))
+        acc_id_to_update = acc_dict["id"]
+        current_bal = float(acc_dict.get("balance", 0.0) or 0.0)
         acc_type = (acc_dict.get("type") or "").lower()
+        credit_limit = float(acc_dict.get("credit_limit", 0.0) or 0.0)
 
         if tx_type == "expense":
             if acc_type == "credit":
-                new_bal = current_bal + amount  # Credit card dues increase
+                new_bal = current_bal + amount
+                if credit_limit > 0 and new_bal > credit_limit:
+                    conn.close()
+                    raise HTTPException(
+                        status_code=400,
+                        detail=f"Expense exceeds credit limit for {acc_dict.get('institution', 'credit account')}."
+                    )
             else:
-                new_bal = current_bal - amount  # Bank/Cash decreases
-        else: # income
+                if current_bal < amount:
+                    conn.close()
+                    raise HTTPException(
+                        status_code=400,
+                        detail=f"Insufficient balance in {acc_dict.get('institution', 'account')}. Available: ₹{current_bal:,.2f}."
+                    )
+                new_bal = current_bal - amount
+        else:  # income
             if acc_type == "credit":
                 new_bal = max(0.0, current_bal - amount)
             else:
                 new_bal = current_bal + amount
 
-        cursor.execute("UPDATE accounts SET balance = ? WHERE id = ? AND user_id = ?", (new_bal, acc_dict["id"], user["id"]))
+    # Insert Transaction
+    cursor.execute("""
+    INSERT INTO transactions (
+        id, merchant, desc, category, method, account, account_id,
+        amount, type, date, month, status, icon, icon_class, user_id
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    """, (
+        tx_id,
+        tx.merchant,
+        tx.desc or f"{tx.category} Expense",
+        tx.category,
+        tx.method or "Direct Payment",
+        tx.account or "HDFC",
+        acc_id_to_update or tx.accountId,
+        amount,
+        tx_type,
+        tx_date,
+        tx_month,
+        tx.status or "Completed",
+        tx.icon or "💳",
+        tx.iconClass or "other-icon",
+        user["id"]
+    ))
+
+    if target_account and new_bal is not None:
+        cursor.execute("UPDATE accounts SET balance = ? WHERE id = ? AND user_id = ?", (new_bal, acc_id_to_update, user["id"]))
 
     conn.commit()
 

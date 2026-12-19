@@ -3,8 +3,17 @@ FinSight Pydantic Data Models & Schemas
 Compatible with Pydantic v2
 """
 
-from typing import List, Optional, Any, Dict
-from pydantic import BaseModel, Field
+import math
+from typing import List, Optional, Any, Dict, Literal
+from pydantic import BaseModel, Field, field_validator
+
+def _validate_positive_finite(value: float, field_name: str = "Amount") -> float:
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        raise ValueError(f"{field_name} must be a valid number.")
+    num = float(value)
+    if not math.isfinite(num) or num <= 0:
+        raise ValueError(f"{field_name} must be a finite positive number greater than 0.")
+    return num
 
 # --- User & Authentication Schemas ---
 class UserRegister(BaseModel):
@@ -65,13 +74,25 @@ class TransactionBase(BaseModel):
     method: Optional[str] = "UPI"
     account: Optional[str] = "HDFC"
     accountId: Optional[str] = Field(None, alias="account_id")
-    amount: float
-    type: str = "expense" # 'expense' or 'income'
+    amount: float = Field(..., gt=0)
+    type: Literal["expense", "income"] = "expense"
     date: Optional[str] = None
     month: Optional[str] = None
     status: Optional[str] = "Completed"
     icon: Optional[str] = "💳"
     iconClass: Optional[str] = Field("other-icon", alias="icon_class")
+
+    @field_validator("type", mode="before")
+    @classmethod
+    def normalize_tx_type(cls, v):
+        if isinstance(v, str):
+            return v.strip().lower()
+        return v
+
+    @field_validator("amount")
+    @classmethod
+    def check_tx_amount(cls, v):
+        return _validate_positive_finite(v, "Transaction amount")
 
     class Config:
         populate_by_name = True
@@ -114,8 +135,13 @@ class GoalUpdate(BaseModel):
         populate_by_name = True
 
 class GoalContribute(BaseModel):
-    amount: float
+    amount: float = Field(..., gt=0)
     account: Optional[str] = "Liquid Funds"
+
+    @field_validator("amount")
+    @classmethod
+    def check_goal_contrib_amount(cls, v):
+        return _validate_positive_finite(v, "Contribution amount")
 
 class GoalResponse(GoalBase):
     id: str
@@ -135,9 +161,16 @@ class GoalContributionResponse(BaseModel):
 class TransferCreate(BaseModel):
     fromName: str = Field(..., alias="from_name")
     toName: str = Field(..., alias="to_name")
-    amount: float
+    fromAccountId: Optional[str] = Field(None, alias="from_account_id")
+    toAccountId: Optional[str] = Field(None, alias="to_account_id")
+    amount: float = Field(..., gt=0)
     date: Optional[str] = None
     status: Optional[str] = "Completed"
+
+    @field_validator("amount")
+    @classmethod
+    def check_transfer_amount(cls, v):
+        return _validate_positive_finite(v, "Transfer amount")
 
     class Config:
         populate_by_name = True

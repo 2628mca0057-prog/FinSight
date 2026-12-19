@@ -41,13 +41,24 @@ app = FastAPI(
     lifespan=lifespan
 )
 
-# Enable CORS for all origins (allows frontend running on port 5500, Live Server, or file:///)
+DEFAULT_ALLOWED_ORIGINS = [
+    "http://localhost:5500",
+    "http://127.0.0.1:5500",
+    "http://localhost:5501",
+    "http://127.0.0.1:5501",
+    "http://localhost:8000",
+    "http://127.0.0.1:8000",
+]
+_env_origins = os.environ.get("FINSIGHT_CORS_ORIGINS", "")
+ALLOWED_ORIGINS = [o.strip() for o in _env_origins.split(",") if o.strip()] or DEFAULT_ALLOWED_ORIGINS
+
+# Explicit CORS policy: whitelist frontend origins, disallow wildcard + credentials
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_origins=ALLOWED_ORIGINS,
+    allow_credentials=False,
+    allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+    allow_headers=["Authorization", "Content-Type", "Accept"],
 )
 
 # Register All API Routers

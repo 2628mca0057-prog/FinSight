@@ -247,7 +247,7 @@ def init_db():
 def seed_defaults_if_empty(conn):
     cursor = conn.cursor()
 
-    # Seed Default Demo User
+    # Seed Default Demo User (password login required via /api/auth/login)
     cursor.execute("SELECT id FROM users WHERE id = ?;", (DEMO_USER_ID,))
     if not cursor.fetchone():
         from backend.auth import hash_password
@@ -256,10 +256,8 @@ def seed_defaults_if_empty(conn):
         VALUES (?, ?, ?, ?, ?);
         """, (DEMO_USER_ID, "Nikhil Tyagi", "nikhil@finsight.com", hash_password("password123"), "NT"))
 
-        cursor.execute("""
-        INSERT OR IGNORE INTO sessions (token, user_id)
-        VALUES (?, ?);
-        """, ("demo-token-nikhil-2026", DEMO_USER_ID))
+    # Revoke any legacy static predictable demo token if present
+    cursor.execute("DELETE FROM sessions WHERE token = ?;", ("demo-token-nikhil-2026",))
 
     # Assign user_id to any unassigned rows
     for tbl in [

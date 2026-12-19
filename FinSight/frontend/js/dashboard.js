@@ -1642,8 +1642,9 @@
           icon: icon
         };
 
-        // 1. Save into pure client-side store (updates both transactions and account balance)
-        FinSight.store.addTransaction(newTx);
+        // 1. Save into client-side store (returns null if rejected for invalid amount/type or insufficient balance)
+        const savedList = FinSight.store.addTransaction(newTx);
+        if (!savedList) return;
 
         // Ensure the matching series is visible (or auto-focus Spending when adding an expense if income dwarfs spend!)
         if (type === 'expense') {

@@ -1,6 +1,6 @@
 /**
  * FinSight — Authentication Page Controller (login.html)
- * Handles Login, Account Creation (Register), and 1-Click Account Switching.
+ * Handles Login and Account Creation (Register).
  */
 
 (function (window, document) {
@@ -18,7 +18,8 @@
       'finsight_sync_stream_v1',
       'finsight_insights_v1',
       'finsight_analytics_targets_v1',
-      'finsight_scanner_state_v1'
+      'finsight_scanner_state_v1',
+      'finsight_budgets_v1'
     ];
     keys.forEach(k => {
       try {
@@ -131,49 +132,9 @@
     }
   }
 
-  async function loadQuickAccounts() {
-    const container = document.getElementById('quickAccountsList');
-    if (!container || !window.FinSight || !window.FinSight.api) return;
-
-    try {
-      const users = await window.FinSight.api.getUsers();
-      if (!users || !users.length) {
-        container.innerHTML = '<span style="font-size: 13px; color: #94a3b8;">No registered accounts yet.</span>';
-        return;
-      }
-
-      container.innerHTML = users.map(u => `
-        <button type="button" class="quick-account-chip" data-user-id="${u.id}" title="Sign in as ${u.email}">
-          <span class="chip-avatar">${u.avatarInitials || 'US'}</span>
-          <span>${u.name}</span>
-        </button>
-      `).join('');
-
-      container.querySelectorAll('.quick-account-chip').forEach(btn => {
-        btn.addEventListener('click', async () => {
-          const uid = btn.dataset.userId;
-          btn.disabled = true;
-          btn.style.opacity = '0.6';
-          try {
-            clearCachedFinSightStore();
-            await window.FinSight.api.switchUser(uid);
-            window.location.href = 'index.html';
-          } catch (err) {
-            showError('Failed to switch account: ' + err.message);
-            btn.disabled = false;
-            btn.style.opacity = '1';
-          }
-        });
-      });
-    } catch (err) {
-      container.innerHTML = '<span style="font-size: 13px; color: #ef4444;">Backend offline — start FastAPI server on port 8000 to sign in.</span>';
-    }
-  }
-
   document.addEventListener('DOMContentLoaded', () => {
     initTabs();
     initForms();
-    loadQuickAccounts();
   });
 
 })(window, document);

@@ -582,7 +582,8 @@
         icon: icon
       };
 
-      FinSight.store.addTransaction(newTx);
+      const savedList = FinSight.store.addTransaction(newTx);
+      if (!savedList) return;
       renderLedger(newTx.id);
 
       FinSight.closeModal('txModal');
