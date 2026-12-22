@@ -93,11 +93,27 @@
       }
     },
 
+    clearStoreCache() {
+      try {
+        Object.keys(localStorage).forEach(k => {
+          if (k.startsWith('finsight_') && k !== AUTH_TOKEN_KEY && k !== AUTH_USER_KEY && k !== 'finsight_active_user_id') {
+            localStorage.removeItem(k);
+          }
+        });
+      } catch (e) {}
+      try {
+        sessionStorage.clear();
+      } catch (e) {}
+    },
+
     setSession(token, user) {
       try {
         localStorage.removeItem('finsight_logged_out');
         localStorage.setItem(AUTH_TOKEN_KEY, token);
         localStorage.setItem(AUTH_USER_KEY, JSON.stringify(user));
+        if (user && user.id) {
+          localStorage.setItem('finsight_active_user_id', user.id);
+        }
       } catch (e) {}
     },
 
@@ -105,7 +121,9 @@
       try {
         localStorage.removeItem(AUTH_TOKEN_KEY);
         localStorage.removeItem(AUTH_USER_KEY);
+        localStorage.removeItem('finsight_active_user_id');
       } catch (e) {}
+      this.clearStoreCache();
     },
 
     // Authentication Endpoints
@@ -115,6 +133,7 @@
         body: { email, password }
       });
       if (data && data.token && data.user) {
+        this.clearStoreCache();
         this.setSession(data.token, data.user);
       }
       return data;
@@ -126,6 +145,7 @@
         body: { name, email, password }
       });
       if (data && data.token && data.user) {
+        this.clearStoreCache();
         this.setSession(data.token, data.user);
       }
       return data;

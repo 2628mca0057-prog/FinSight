@@ -20,6 +20,15 @@
 
     const rules = getRules();
 
+    if (rules.length === 0) {
+      container.innerHTML = `
+        <div class="rule-card-item" style="text-align: center; padding: 28px; color: var(--text-muted);">
+          No categorisation rules created yet. Click <strong>+ Create New Rule</strong> to add your first pattern.
+        </div>
+      `;
+      return;
+    }
+
     container.innerHTML = rules.map(rule => {
       const activeClass = rule.active ? 'active' : '';
       const toggleText = rule.active ? 'Active' : 'Paused';
@@ -247,7 +256,7 @@
     initExportRules();
 
     window.addEventListener('finsight:store-update', (e) => {
-      if (!e.detail || !e.detail.key || e.detail.key.includes('rule')) {
+      if (!e.detail || !e.detail.key || e.detail.key === 'all' || e.detail.key.includes('rule')) {
         renderRules();
       }
     });

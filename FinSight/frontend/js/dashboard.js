@@ -22,6 +22,9 @@
   function getAllocatedBudgets() {
     if (window.FinSight && FinSight.store && typeof FinSight.store.getBudgets === 'function') {
       const list = FinSight.store.getBudgets();
+      if (FinSight.store._hasAuthToken && FinSight.store._hasAuthToken()) {
+        return Array.isArray(list) ? list : [];
+      }
       if (Array.isArray(list) && list.length > 0) return list;
     }
     return DEFAULT_BUDGET_FALLBACK;
@@ -39,6 +42,9 @@
   function getTotalMonthlyBudgetCap() {
     const budgets = getAllocatedBudgets();
     const sum = budgets.reduce((acc, b) => acc + (Number(b.monthlyLimit) || 0), 0);
+    if (window.FinSight && FinSight.store && FinSight.store._hasAuthToken && FinSight.store._hasAuthToken()) {
+      return sum;
+    }
     return sum > 0 ? sum : 35000;
   }
 
@@ -986,7 +992,9 @@
     const budgetCap = getTotalMonthlyBudgetCap() * scale;
     const utilPct = budgetCap > 0 ? ((dataset.outflow / budgetCap) * 100).toFixed(1) : '0.0';
     if (spendBudgetCap) {
-      spendBudgetCap.textContent = `Cap: ${FinSight.formatINR(budgetCap)} (${utilPct}% utilized)`;
+      spendBudgetCap.textContent = budgetCap > 0
+        ? `Cap: ${FinSight.formatINR(budgetCap)} (${utilPct}% utilized)`
+        : 'Cap: ₹0 (No budgets allocated)';
     }
 
     // Comparison vs Previous Month
@@ -1049,7 +1057,10 @@
     if (budgetsOnTrackVal) budgetsOnTrackVal.textContent = `${onTrackCount} / ${totalMonitored} On Track`;
 
     if (budgetsOverText) {
-      if (budgetMetrics.overItems.length > 0) {
+      if (totalMonitored === 0) {
+        budgetsOverText.textContent = `No budgets allocated yet`;
+        budgetsOverText.className = 'card-change neutral';
+      } else if (budgetMetrics.overItems.length > 0) {
         budgetsOverText.textContent = `${budgetMetrics.overItems.length} categor${budgetMetrics.overItems.length === 1 ? 'y' : 'ies'} over budget`;
         budgetsOverText.className = 'card-change negative';
       } else if (budgetMetrics.warnItems.length > 0) {
@@ -1062,7 +1073,9 @@
     }
 
     if (budgetsAttentionText) {
-      if (budgetMetrics.overItems.length > 0) {
+      if (totalMonitored === 0) {
+        budgetsAttentionText.textContent = `Click Allocate Budgets to set limits`;
+      } else if (budgetMetrics.overItems.length > 0) {
         const names = budgetMetrics.overItems.slice(0, 2).map(x => x.label.split(' & ')[0]);
         budgetsAttentionText.textContent = `${names.join(' & ')} exceeded limit`;
       } else if (budgetMetrics.warnItems.length > 0) {
@@ -1163,6 +1176,11 @@
       } else {
         overallTag.textContent = `${onTrack} of ${items.length} on track`;
       }
+    }
+
+    if (items.length === 0) {
+      listEl.innerHTML = `<div style="padding: 18px 8px; text-align: center; color: var(--text-muted); font-size: 13px;">No monthly budgets allocated yet. Click <strong>✎ Allocate</strong> to set limits per expense category.</div>`;
+      return;
     }
 
     // Sort: over budget first, then warning, then highest utilization %

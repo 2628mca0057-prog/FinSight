@@ -639,15 +639,19 @@
     });
 
     const annualNet = annualInflow - annualOutflow;
-    const avgMonthlyIncome = Math.round(annualInflow / fullTrajectory.length);
-    const avgMonthlySavings = Math.round(annualNet / fullTrajectory.length);
-    const savingsEfficiency = annualInflow > 0 ? ((annualNet / annualInflow) * 100).toFixed(1) : '54.4';
+    const hasActivity = annualInflow > 0 || annualOutflow > 0;
+    const avgMonthlyIncome = fullTrajectory.length > 0 ? Math.round(annualInflow / fullTrajectory.length) : 0;
+    const avgMonthlySavings = fullTrajectory.length > 0 ? Math.round(annualNet / fullTrajectory.length) : 0;
+    const savingsEfficiency = annualInflow > 0 ? ((annualNet / annualInflow) * 100).toFixed(1) : '0.0';
 
-    // 1. Health Score (dynamic between 85 - 95 based on savings efficiency)
-    const score = Math.min(96, Math.max(75, Math.round(68 + Number(savingsEfficiency) * 0.4)));
+    // 1. Health Score (0 when no activity yet; dynamic 75 - 96 once user logs cashflow)
+    const score = hasActivity
+      ? Math.min(96, Math.max(75, Math.round(68 + Number(savingsEfficiency) * 0.4)))
+      : 0;
     if (elements.healthScoreVal) elements.healthScoreVal.textContent = `${score} / 100`;
     if (elements.healthScoreChange) {
-      elements.healthScoreChange.textContent = score >= 88 ? 'Top 5% of savers' : 'Above average efficiency';
+      if (!hasActivity) elements.healthScoreChange.textContent = 'Add transactions to score';
+      else elements.healthScoreChange.textContent = score >= 88 ? 'Top 5% of savers' : 'Above average efficiency';
     }
 
     // 2. Avg Monthly Savings
@@ -656,15 +660,17 @@
     if (elements.avgIncomeSubtext) elements.avgIncomeSubtext.textContent = `Avg monthly income: ${formatINR(avgMonthlyIncome)}`;
 
     // 3. Annual Wealth Delta
-    if (elements.wealthDeltaVal) elements.wealthDeltaVal.textContent = `+${formatINR(annualNet)}`;
+    if (elements.wealthDeltaVal) elements.wealthDeltaVal.textContent = `${annualNet >= 0 ? '+' : ''}${formatINR(annualNet)}`;
     const yoyCompounding = ((annualNet / 720000) * 100).toFixed(1);
-    if (elements.wealthDeltaChange) elements.wealthDeltaChange.textContent = `▲ +${yoyCompounding}% year-over-year`;
+    if (elements.wealthDeltaChange) {
+      elements.wealthDeltaChange.textContent = hasActivity ? `▲ +${yoyCompounding}% year-over-year` : 'No yearly activity yet';
+    }
 
-    // 4. Projected Corpus (Dec 2026)
+    // 4. Projected Corpus
     const store = getStore();
     if (store) {
-      const targets = store.getAnalyticsTargets() || { projectedCorpus: 985000 };
-      if (elements.projectedCorpusVal) elements.projectedCorpusVal.textContent = formatINR(targets.projectedCorpus);
+      const targets = store.getAnalyticsTargets() || { projectedCorpus: 0 };
+      if (elements.projectedCorpusVal) elements.projectedCorpusVal.textContent = formatINR(Number(targets.projectedCorpus) || 0);
     }
 
     // Visual pulse effect on cards

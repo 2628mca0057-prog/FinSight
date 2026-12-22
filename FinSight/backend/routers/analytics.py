@@ -22,14 +22,21 @@ def get_analytics_summary(
     conn = get_db()
     cursor = conn.cursor()
 
+    is_demo = user["id"] == "user-nikhil-demo"
+
     # Targets
     cursor.execute("SELECT * FROM analytics_targets WHERE user_id = ? LIMIT 1;", (user["id"],))
     target_row = cursor.fetchone()
-    targets = {
-        "projectedCorpus": float(target_row["projected_corpus"] or 985000.0) if target_row else 985000.0,
-        "targetDate": target_row["target_date"] if target_row else "Dec 2026",
-        "emergencyMonths": float(target_row["emergency_months"] or 15.1) if target_row else 15.1
-    }
+    if target_row:
+        targets = {
+            "projectedCorpus": float(target_row["projected_corpus"] or 0.0),
+            "targetDate": target_row["target_date"] or "—",
+            "emergencyMonths": float(target_row["emergency_months"] or 0.0)
+        }
+    elif is_demo:
+        targets = {"projectedCorpus": 985000.0, "targetDate": "Dec 2026", "emergencyMonths": 15.1}
+    else:
+        targets = {"projectedCorpus": 0.0, "targetDate": "—", "emergencyMonths": 0.0}
 
     # Dynamic Category Distribution from transactions
     cursor.execute("""
@@ -40,7 +47,8 @@ def get_analytics_summary(
     ORDER BY cat_total DESC;
     """, (user["id"],))
     cat_rows = cursor.fetchall()
-    total_spent = sum(float(r["cat_total"]) for r in cat_rows) or 1.0
+    raw_total_spent = sum(float(r["cat_total"]) for r in cat_rows)
+    total_spent = raw_total_spent or 1.0
 
     category_distribution = []
     category_palette = {
@@ -73,8 +81,8 @@ def get_analytics_summary(
     credit_dues = sum(float(a["balance"]) for a in accounts if a["type"] == "credit")
     net_worth = liquid_cash + investments - credit_dues
 
-    monthly_burn = (total_spent / 2.0) if total_spent > 0 else 28000.0
-    emergency_runway_months = round(liquid_cash / monthly_burn, 1) if monthly_burn > 0 else 15.1
+    monthly_burn = (raw_total_spent / 2.0) if raw_total_spent > 0 else (28000.0 if is_demo else 0.0)
+    emergency_runway_months = round(liquid_cash / monthly_burn, 1) if monthly_burn > 0 else (15.1 if is_demo else 0.0)
 
     # Dynamic Rolling Monthly Trajectory dataset synced to current calendar
     hist_traj = {

@@ -7,25 +7,13 @@
   'use strict';
 
   function clearCachedFinSightStore() {
-    const keys = [
-      'finsight_transactions_v1',
-      'finsight_accounts_v1',
-      'finsight_rules_v1',
-      'finsight_goals_v1',
-      'finsight_goal_contribs_v1',
-      'finsight_transfers_v1',
-      'finsight_gateways_v1',
-      'finsight_sync_stream_v1',
-      'finsight_insights_v1',
-      'finsight_analytics_targets_v1',
-      'finsight_scanner_state_v1',
-      'finsight_budgets_v1'
-    ];
-    keys.forEach(k => {
-      try {
-        localStorage.removeItem(k);
-      } catch (e) {}
-    });
+    try {
+      Object.keys(localStorage).forEach(k => {
+        if (k.startsWith('finsight_')) {
+          localStorage.removeItem(k);
+        }
+      });
+    } catch (e) {}
     try {
       sessionStorage.clear();
     } catch (e) {}

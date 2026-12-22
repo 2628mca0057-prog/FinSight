@@ -144,10 +144,15 @@
       transfersState = FinSight.store.getTransfers();
     } else {
       try {
+        const hasToken = Boolean(localStorage.getItem('finsight_auth_token'));
         const savedAccounts = localStorage.getItem(STORAGE_KEYS.ACCOUNTS);
-        accountsState = savedAccounts ? JSON.parse(savedAccounts) : JSON.parse(JSON.stringify(DEFAULT_ACCOUNTS));
+        accountsState = savedAccounts
+          ? JSON.parse(savedAccounts)
+          : (hasToken ? [] : JSON.parse(JSON.stringify(DEFAULT_ACCOUNTS)));
         const savedTransfers = localStorage.getItem(STORAGE_KEYS.TRANSFERS);
-        transfersState = savedTransfers ? JSON.parse(savedTransfers) : JSON.parse(JSON.stringify(DEFAULT_TRANSFERS));
+        transfersState = savedTransfers
+          ? JSON.parse(savedTransfers)
+          : (hasToken ? [] : JSON.parse(JSON.stringify(DEFAULT_TRANSFERS)));
       } catch (e) {
         accountsState = JSON.parse(JSON.stringify(DEFAULT_ACCOUNTS));
         transfersState = JSON.parse(JSON.stringify(DEFAULT_TRANSFERS));
@@ -235,6 +240,15 @@
   function renderAccountCards() {
     if (!elements.accountsGrid) return;
     elements.accountsGrid.innerHTML = '';
+
+    if (accountsState.length === 0) {
+      elements.accountsGrid.innerHTML = `
+        <div class="empty-transfers-hint" style="grid-column: 1 / -1; padding: 32px; text-align: center;">
+          No accounts linked yet. Click <strong>+ Add / Link Account</strong> above to add your bank account, card, or wallet.
+        </div>
+      `;
+      return;
+    }
 
     accountsState.forEach((acc) => {
       const card = document.createElement('div');
@@ -859,7 +873,7 @@
     bindEvents();
 
     window.addEventListener('finsight:store-update', (e) => {
-      if (!e.detail || !e.detail.key || e.detail.key.includes('account') || e.detail.key.includes('transfer') || e.detail.key.includes('transaction')) {
+      if (!e.detail || !e.detail.key || e.detail.key === 'all' || e.detail.key.includes('account') || e.detail.key.includes('transfer') || e.detail.key.includes('transaction')) {
         loadState();
         renderAccountCards();
         updateKPIs();

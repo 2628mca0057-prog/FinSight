@@ -21,8 +21,47 @@
     }
   }
 
+  function isDefaultDemoUser() {
+    const u = window.FinSight && FinSight.api ? FinSight.api.getUser() : null;
+    return !u || !u.id || u.id === 'user-nikhil-demo';
+  }
+
   function restoreSavedState() {
     const state = getState();
+    const cardsColumn = document.querySelector('.insights-cards-column');
+
+    if (!isDefaultDemoUser()) {
+      const serverInsights = Array.isArray(state.serverInsights) ? state.serverInsights : [];
+      if (serverInsights.length === 0) {
+        const kpiVals = document.querySelectorAll('.cards-grid .card .card-value');
+        const kpiSubs = document.querySelectorAll('.cards-grid .card .card-subtext');
+        const kpiChanges = document.querySelectorAll('.cards-grid .card .card-change');
+        if (kpiVals[0]) kpiVals[0].textContent = '₹0 / yr';
+        if (kpiVals[1]) kpiVals[1].textContent = '+₹0 / yr';
+        if (kpiVals[2]) kpiVals[2].textContent = '0 Services';
+        if (kpiVals[3]) kpiVals[3].textContent = '₹0';
+        if (kpiChanges[0]) kpiChanges[0].textContent = 'No recommendations yet';
+        if (kpiChanges[1]) kpiChanges[1].textContent = 'Add accounts to analyze';
+        if (kpiChanges[2]) kpiChanges[2].textContent = '₹0 / month leakage';
+        if (kpiChanges[3]) kpiChanges[3].textContent = 'No tax gaps flagged';
+        if (kpiSubs[0]) kpiSubs[0].textContent = 'Start logging transactions';
+        if (kpiSubs[1]) kpiSubs[1].textContent = 'Awaiting account balances';
+        if (kpiSubs[2]) kpiSubs[2].textContent = 'No subscriptions detected';
+        if (kpiSubs[3]) kpiSubs[3].textContent = 'Add investments to track';
+
+        if (cardsColumn) {
+          cardsColumn.innerHTML = `
+            <div class="insight-feed-card" style="text-align: center; padding: 34px 20px;">
+              <p style="color: var(--text-muted); font-size: 14px; margin: 0;">
+                No insights generated yet for this account. Add bank accounts and log transactions to unlock personalized recommendations.
+              </p>
+            </div>
+          `;
+        }
+        return;
+      }
+    }
+
     const cards = document.querySelectorAll('.insight-feed-card');
 
     if (state.autoOptimized) {
@@ -180,6 +219,12 @@
     initAutoOptimize();
     initAlertRules();
     initCardActions();
+
+    window.addEventListener('finsight:store-update', (e) => {
+      if (!e.detail || !e.detail.key || e.detail.key === 'all' || e.detail.key.includes('insight')) {
+        restoreSavedState();
+      }
+    });
   }
 
   if (document.readyState === 'loading') {

@@ -21,7 +21,7 @@ def _slugify(value: str) -> str:
 
 @router.get("", response_model=List[BudgetResponse])
 def get_budgets(user: dict = Depends(get_current_user)):
-    """Fetch all monthly category budgets for the signed-in user."""
+    """Fetch all monthly category budgets for the signed-in user (blank [] for new users)."""
     conn = get_db()
     cursor = conn.cursor()
     cursor.execute(
@@ -29,14 +29,6 @@ def get_budgets(user: dict = Depends(get_current_user)):
         (user["id"],),
     )
     rows = cursor.fetchall()
-    if not rows:
-        seed_default_budgets_for_user(cursor, user["id"])
-        conn.commit()
-        cursor.execute(
-            "SELECT * FROM budgets WHERE user_id = ? ORDER BY created_at ASC, id ASC;",
-            (user["id"],),
-        )
-        rows = cursor.fetchall()
     result = [row_to_budget(r) for r in rows]
     conn.close()
     return result

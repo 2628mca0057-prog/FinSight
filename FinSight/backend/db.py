@@ -413,14 +413,10 @@ def seed_defaults_if_empty(conn):
         VALUES (1, 24, 42890.0, '98.5%');
         """)
 
-    # Seed default monthly category budgets for any user without budgets
-    cursor.execute("SELECT id FROM users;")
-    user_rows = cursor.fetchall()
-    for urow in user_rows:
-        uid = urow["id"] if isinstance(urow, sqlite3.Row) else urow[0]
-        cursor.execute("SELECT COUNT(*) FROM budgets WHERE user_id = ?;", (uid,))
-        if cursor.fetchone()[0] == 0:
-            seed_default_budgets_for_user(cursor, uid)
+    # Seed default monthly category budgets ONLY for the demo user
+    cursor.execute("SELECT COUNT(*) FROM budgets WHERE user_id = ?;", (DEMO_USER_ID,))
+    if cursor.fetchone()[0] == 0:
+        seed_default_budgets_for_user(cursor, DEMO_USER_ID)
 
     conn.commit()
 
@@ -607,107 +603,20 @@ def row_to_budget(row):
     }
 
 def seed_new_user_data(conn, user_id: str, user_name: str):
+    """Initialize a brand-new user with completely blank sections and zero starter/demo balances."""
     cursor = conn.cursor()
-    first_name = user_name.split()[0] if user_name else "My"
 
-    # 1. Accounts
-    default_accounts = [
-        (f"acc-{user_id}-1", f"{first_name}'s Salary A/c", "HDFC BANK", "bank", "Primary Operating Account", "•••• •••• •••• 1290", "5010 0981 1290 41", 1, 54000.0, 0.0, "● Live Sync", "live", "card-hdfc", "Primary Inflow Account", "Salary Active", "HDFC", 0, user_id),
-        (f"acc-{user_id}-2", "Physical Cash Wallet", "CASH WALLET", "bank", "Cash In Hand & Notes", "Cash In Hand", "Cash In Hand", 0, 4500.0, 0.0, "● Active Cash", "live", "card-cash", "Wallet & Petty Cash", "Immediate Liquidity", "CASH", 0, user_id)
-    ]
-    cursor.executemany("""
-    INSERT INTO accounts (id, institution, logo_text, type, sub_type, account_number, full_number, is_masked, balance, credit_limit, status_text, status_class, card_class, footer_left, footer_right, raw_code, is_custom, user_id)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
-    """, default_accounts)
-
-    # 2. Goals
-    default_goals = [
-        (f"goal-{user_id}-1", "Emergency Reserve Fund", "Safety", "🛡️", "purple", 150000.0, 25000.0, "2027-06-30", "2026-11-30", "Liquid emergency cushion for living expenses", user_id),
-        (f"goal-{user_id}-2", "Annual Vacation Trip", "Travel", "🏝️", "teal", 80000.0, 20000.0, "2027-12-15", "2026-11-30", "Holiday travel savings corpus", user_id)
-    ]
-    cursor.executemany("""
-    INSERT INTO goals (id, name, category, icon, color, target_amount, current_amount, target_date, created_date, description, user_id)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
-    """, default_goals)
-
-    # 3. Transactions across rolling 6 calendar months so every month has starter activity
-    from datetime import datetime
-    now = datetime.now()
-    default_transactions = []
-    sample_expenses = [
-        ("Supermarket Groceries", "Weekly Food Supplies", "Food", "UPI Instant", 1850.0, "🛒", "shopping-icon"),
-        ("City Power Utility", "Monthly Electricity Bill", "Utilities", "Auto-Debit", 1420.0, "⚡", "util-icon"),
-        ("Metro & Cab Commute", "Daily Travel Pass", "Commute", "UPI Push", 980.0, "🚗", "travel-icon"),
-        ("Online Retail Store", "Apparel & Electronics", "Shopping", "Debit Card", 2450.0, "🛍️", "shopping-icon"),
-        ("Dining & Coffee", "Restaurants & Cafe", "Food", "Cash Payment", 1120.0, "☕", "food-icon"),
-        ("Streaming & Broadband", "Monthly Subscriptions", "Entertainment", "Auto-Debit", 899.0, "🎬", "media-icon")
-    ]
-    tx_idx = 1
-    for offset in range(5, -1, -1):
-        m_num = now.month - offset
-        y_num = now.year
-        while m_num <= 0:
-            m_num += 12
-            y_num -= 1
-        mk = datetime(y_num, m_num, 1).strftime("%b")
-        salary_amt = 58000.0 + ((5 - offset) * 1000.0)
-        default_transactions.append((
-            f"TX-{user_id}-{tx_idx}", "Monthly Salary Credit", f"Salary • {mk} {y_num}", "Income", "NEFT Inward",
-            f"{first_name}'s Salary A/c", f"acc-{user_id}-1", salary_amt, "income",
-            f"1 {mk} {y_num}, 10:00 AM", mk, "Completed", "💼", "salary-icon", user_id
-        ))
-        tx_idx += 1
-        exp = sample_expenses[offset % len(sample_expenses)]
-        acc_label = "Physical Cash Wallet" if exp[3] == "Cash Payment" else f"{first_name}'s Salary A/c"
-        acc_ref = f"acc-{user_id}-2" if exp[3] == "Cash Payment" else f"acc-{user_id}-1"
-        date_str = f"Today, {now.day} {mk} {y_num}" if offset == 0 else f"12 {mk} {y_num}, 6:30 PM"
-        default_transactions.append((
-            f"TX-{user_id}-{tx_idx}", exp[0], exp[1], exp[2], exp[3],
-            acc_label, acc_ref, exp[4], "expense",
-            date_str, mk, "Completed", exp[5], exp[6], user_id
-        ))
-        tx_idx += 1
-
-    cursor.executemany("""
-    INSERT INTO transactions (id, merchant, desc, category, method, account, account_id, amount, type, date, month, status, icon, icon_class, user_id)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
-    """, default_transactions)
-
-    # 4. Rules
-    default_rules = [
-        (f"rule-{user_id}-1", "Food & Dining Matcher", "Food", "🍔", json.dumps(["zomato", "swiggy", "starbucks", "cafe", "restaurant", "food"]), "99.0%", 1, 1, user_id),
-        (f"rule-{user_id}-2", "Commute & Fuel Matcher", "Commute", "🚗", json.dumps(["uber", "ola", "metro", "fuel", "petrol"]), "98.5%", 1, 0, user_id),
-        (f"rule-{user_id}-3", "Shopping Matcher", "Shopping", "🛒", json.dumps(["amazon", "flipkart", "myntra", "retail"]), "97.0%", 1, 1, user_id)
-    ]
-    cursor.executemany("""
-    INSERT INTO rules (id, name, category, icon, keywords, confidence, active, matches, user_id)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?);
-    """, default_rules)
-
-    # 5. Gateways
-    default_gateways = [
-        (f"gw-{user_id}-gpay", "Google Pay (UPI)", f"{first_name.lower()}@okhdfc", "🔵", "Direct UPI transfers & merchant QR scanning", "Connected", "1", user_id),
-        (f"gw-{user_id}-sms", "On-Device SMS Engine", "Local Sandboxed Processing", "📱", "Privacy-first bank SMS parsing with zero cloud transmission", "Active", "100% Private", user_id)
-    ]
-    cursor.executemany("""
-    INSERT INTO gateways (id, name, handle, icon, desc, status, tx_count, user_id)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?);
-    """, default_gateways)
-
-    # 6. Analytics Targets
+    # Blank Analytics Targets (all zeros until user adds data/goals)
     cursor.execute("""
     INSERT INTO analytics_targets (projected_corpus, target_date, emergency_months, user_id)
-    VALUES (500000.0, 'Dec 2027', 12.0, ?);
+    VALUES (0.0, '—', 0.0, ?);
     """, (user_id,))
 
-    # 7. Scanner State
+    # Blank Scanner State
     cursor.execute("""
     INSERT INTO scanner_state (bills_parsed, total_extracted, auto_match_rate, user_id)
-    VALUES (0, 0.0, '100%', ?);
+    VALUES (0, 0.0, '0%', ?);
     """, (user_id,))
-
-    # 8. Monthly Category Budgets
-    seed_default_budgets_for_user(cursor, user_id)
 
     conn.commit()
 

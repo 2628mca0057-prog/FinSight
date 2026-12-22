@@ -582,7 +582,7 @@
     refreshAll();
 
     window.addEventListener('finsight:store-update', (e) => {
-      if (!e.detail || !e.detail.key || e.detail.key.includes('goal')) {
+      if (!e.detail || !e.detail.key || e.detail.key === 'all' || e.detail.key.includes('goal') || e.detail.key.includes('account')) {
         refreshAll();
       }
     });

@@ -101,16 +101,18 @@
    */
   function updateScannerKPIs() {
     if (!window.FinSight || !FinSight.store) return;
-    const state = FinSight.store.getScannerState();
+    const state = FinSight.store.getScannerState() || {};
+    const parsedCount = state.billsParsed !== undefined && state.billsParsed !== null ? Number(state.billsParsed) : 0;
+    const extractedTotal = state.totalExtracted !== undefined && state.totalExtracted !== null ? Number(state.totalExtracted) : 0;
 
     const billsCountEl = document.querySelector('.card-purple .card-value');
     if (billsCountEl) {
-      billsCountEl.textContent = `${state.billsParsed || 24} Documents`;
+      billsCountEl.textContent = `${parsedCount} Documents`;
     }
 
     const totalExtractedEl = document.querySelector('.card-teal .card-value');
     if (totalExtractedEl) {
-      totalExtractedEl.textContent = FinSight.formatINR(state.totalExtracted || 42890);
+      totalExtractedEl.textContent = FinSight.formatINR(extractedTotal);
     }
   }
 
@@ -304,7 +306,7 @@
     updateScannerKPIs();
 
     window.addEventListener('finsight:store-update', (e) => {
-      if (!e.detail || !e.detail.key || e.detail.key.includes('scanner')) {
+      if (!e.detail || !e.detail.key || e.detail.key === 'all' || e.detail.key.includes('scanner')) {
         updateScannerKPIs();
       }
     });

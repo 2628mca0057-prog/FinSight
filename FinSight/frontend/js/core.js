@@ -463,9 +463,21 @@
       const select = document.getElementById('txCategory');
       if (!select || !this.store) return;
       const currentVal = select.value;
-      const budgets = this.store.getBudgets() || DEFAULT_BUDGETS;
+      const budgets = this.store.getBudgets();
+      const sourceCats = (Array.isArray(budgets) && budgets.length > 0)
+        ? budgets
+        : [
+            { category: 'Shopping', label: 'Shopping & Retail' },
+            { category: 'Food', label: 'Food & Dining' },
+            { category: 'Utilities', label: 'Utilities & Bills' },
+            { category: 'Commute', label: 'Commute & Travel' },
+            { category: 'Entertainment', label: 'Entertainment & Subscriptions' },
+            { category: 'Investments', label: 'Investments & SIPs' },
+            { category: 'Health', label: 'Health & Medical' },
+            { category: 'General', label: 'General Expenses' }
+          ];
 
-      const options = budgets.map(b => `<option value="${b.category}">${b.label || b.category}</option>`);
+      const options = sourceCats.map(b => `<option value="${b.category}">${b.label || b.category}</option>`);
       options.push('<option value="Income">Salary / Income</option>');
       select.innerHTML = options.join('');
 
@@ -538,10 +550,35 @@
      * Unified Pure Client-Side Temporary Browser Store (using JS only)
      */
     store: {
+      _hasAuthToken() {
+        try {
+          return Boolean(
+            (window.FinSight && window.FinSight.api && window.FinSight.api.getToken()) ||
+            localStorage.getItem('finsight_auth_token')
+          );
+        } catch (e) {
+          return false;
+        }
+      },
+
       _get(key, defaultValue) {
         try {
           const item = localStorage.getItem(key);
           if (item) return JSON.parse(item);
+          // When authenticated, return clean blank state instead of writing demo defaults into localStorage
+          if (this._hasAuthToken()) {
+            if (Array.isArray(defaultValue)) return [];
+            if (key === STORAGE_KEYS.ANALYTICS_TARGETS) {
+              return { projectedCorpus: 0, targetDate: '—', emergencyMonths: 0, monthlyTarget: 0, timeframe: '1Y' };
+            }
+            if (key === STORAGE_KEYS.SCANNER_STATE) {
+              return { billsParsed: 0, totalExtracted: 0, autoMatchRate: '0%' };
+            }
+            if (key === STORAGE_KEYS.INSIGHTS_STATE) {
+              return { autoOptimized: false, dismissed: [], configured: [], rules: {}, serverInsights: [] };
+            }
+            return defaultValue;
+          }
           localStorage.setItem(key, JSON.stringify(defaultValue));
           return defaultValue;
         } catch (e) {
@@ -560,8 +597,17 @@
 
       // Accounts
       getAccounts() {
+        if (this._hasAuthToken()) {
+          return this._get(STORAGE_KEYS.ACCOUNTS, []);
+        }
         let accs = this._get(STORAGE_KEYS.ACCOUNTS, DEFAULT_ACCOUNTS);
-        if (!accs.find(a => a.id === 'cash-wallet' || a.id === 'cash')) {
+        const hasCash = accs.some(a =>
+          a.id === 'cash-wallet' ||
+          a.id === 'cash' ||
+          (a.rawCode && a.rawCode.toUpperCase() === 'CASH') ||
+          (a.institution && a.institution.toLowerCase().includes('cash'))
+        );
+        if (!hasCash) {
           accs.push({
             id: 'cash-wallet',
             institution: 'Physical Cash Wallet',
@@ -1092,16 +1138,30 @@
           if (storageDot) storageDot.style.background = 'var(--accent-teal)';
           if (pill) pill.title = 'Connected to persistent SQLite3 database (finsight.db) via FastAPI backend.';
 
-          // Parallel fetch from SQLite backend
-          const [accs, txs, goals, rules, transfers, gateways, stream, budgets] = await Promise.allSettled([
+          // Ensure localStorage doesn't hold another account's cached data
+          const sessionUser = window.FinSight.api.getUser();
+          const activeId = localStorage.getItem('finsight_active_user_id');
+          if (sessionUser && sessionUser.id && activeId && activeId !== sessionUser.id) {
+            if (typeof window.FinSight.api.clearStoreCache === 'function') {
+              window.FinSight.api.clearStoreCache();
+            }
+            localStorage.setItem('finsight_active_user_id', sessionUser.id);
+          }
+
+          // Parallel fetch from SQLite backend across all hubs
+          const [accs, txs, goals, goalContribs, rules, transfers, gateways, stream, budgets, scannerSt, analyticsRes, insightsRes] = await Promise.allSettled([
             window.FinSight.api.getAccounts(),
             window.FinSight.api.getTransactions(),
             window.FinSight.api.getGoals(),
+            window.FinSight.api.getGoalContributions(),
             window.FinSight.api.getRules(),
             window.FinSight.api.getTransfers(),
             window.FinSight.api.getGateways(),
             window.FinSight.api.getSyncStream(),
-            window.FinSight.api.getBudgets()
+            window.FinSight.api.getBudgets(),
+            window.FinSight.api.getScannerState(),
+            window.FinSight.api.getAnalytics(),
+            window.FinSight.api.getInsights()
           ]);
 
           let hasChanges = false;
@@ -1126,6 +1186,10 @@
             localStorage.setItem(STORAGE_KEYS.GOALS, JSON.stringify(goals.value));
             hasChanges = true;
           }
+          if (goalContribs.status === 'fulfilled' && Array.isArray(goalContribs.value)) {
+            localStorage.setItem(STORAGE_KEYS.GOAL_CONTRIBUTIONS, JSON.stringify(goalContribs.value));
+            hasChanges = true;
+          }
           if (rules.status === 'fulfilled' && Array.isArray(rules.value)) {
             localStorage.setItem(STORAGE_KEYS.RULES, JSON.stringify(rules.value));
             hasChanges = true;
@@ -1142,9 +1206,23 @@
             localStorage.setItem(STORAGE_KEYS.SYNC_STREAM, JSON.stringify(stream.value));
             hasChanges = true;
           }
-          if (budgets.status === 'fulfilled' && Array.isArray(budgets.value) && budgets.value.length > 0) {
+          if (budgets.status === 'fulfilled' && Array.isArray(budgets.value)) {
             localStorage.setItem(STORAGE_KEYS.BUDGETS, JSON.stringify(budgets.value));
             FinSight.syncCategorySelects();
+            hasChanges = true;
+          }
+          if (scannerSt.status === 'fulfilled' && scannerSt.value) {
+            localStorage.setItem(STORAGE_KEYS.SCANNER_STATE, JSON.stringify(scannerSt.value));
+            hasChanges = true;
+          }
+          if (analyticsRes.status === 'fulfilled' && analyticsRes.value && analyticsRes.value.targets) {
+            localStorage.setItem(STORAGE_KEYS.ANALYTICS_TARGETS, JSON.stringify(analyticsRes.value.targets));
+            hasChanges = true;
+          }
+          if (insightsRes.status === 'fulfilled' && Array.isArray(insightsRes.value)) {
+            const existingIns = this._get(STORAGE_KEYS.INSIGHTS_STATE, { autoOptimized: false, dismissed: [], configured: [] });
+            existingIns.serverInsights = insightsRes.value;
+            localStorage.setItem(STORAGE_KEYS.INSIGHTS_STATE, JSON.stringify(existingIns));
             hasChanges = true;
           }
 
@@ -1249,12 +1327,12 @@
      * Dynamic Nav Badges
      */
     updateNavBadges() {
-      const goalsBadge = document.getElementById('goalsNavBadge');
+      const goalsBadge = document.getElementById('goalsNavBadge') || document.querySelector('a[href="goals.html"] .nav-badge');
       if (goalsBadge) {
         goalsBadge.textContent = this.store.getGoals().length;
       }
 
-      const accountsBadge = document.getElementById('accountsNavBadge');
+      const accountsBadge = document.getElementById('accountsNavBadge') || document.querySelector('a[href="accounts.html"] .nav-badge');
       if (accountsBadge) {
         accountsBadge.textContent = this.store.getAccounts().length;
       }
@@ -1319,6 +1397,9 @@
           logoutBtn.addEventListener('click', async () => {
             localStorage.setItem('finsight_logged_out', '1');
             await FinSight.api.logout();
+            if (typeof FinSight.api.clearStoreCache === 'function') {
+              FinSight.api.clearStoreCache();
+            }
             Object.values(STORAGE_KEYS).forEach(k => localStorage.removeItem(k));
             window.location.href = 'login.html';
           });
@@ -1328,10 +1409,17 @@
       // Verify token with backend if available, otherwise handle unauthenticated access
       if (this.api.getToken()) {
         try {
+          const prevUserId = localStorage.getItem('finsight_active_user_id');
           const freshUser = await this.api.getMe();
           if (freshUser) {
+            if (prevUserId && prevUserId !== freshUser.id && typeof this.api.clearStoreCache === 'function') {
+              this.api.clearStoreCache();
+            }
             this.api.setSession(this.api.getToken(), freshUser);
             renderProfile(freshUser);
+            if (prevUserId && prevUserId !== freshUser.id && this.store && typeof this.store.syncWithBackend === 'function') {
+              this.store.syncWithBackend();
+            }
           }
         } catch (err) {
           // Invalid or expired session token -> redirect to login
